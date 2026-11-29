@@ -217,6 +217,8 @@ main { display: flex; align-items: center; flex-direction: column; justify-conte
 .signup button::after { inset: 4px 4px 4px 3px; border-radius: 6px 999px 960px 8px / 8px 999px 940px 6px; background: color-mix(in srgb, var(--accent) 17%, transparent); opacity: 0; transition: opacity .25s; }
 .signup button:active::after, .signup button:focus-visible::after { opacity: 1; }
 .signup button:disabled { cursor: progress; }
+.challenge { position: absolute; top: calc(100% + 30px); left: 0; z-index: 2; }
+.challenge:empty { display: none; }
 .status { margin: 5px 0 0; position: absolute; width: 100%; font-size: 12px; font-weight: 400; }
 .status span { display: inline-block; animation: fade-up .4s cubic-bezier(.2, .7, .2, 1) both; }
 .signup[data-tone="success"] .status span { animation: pop .5s cubic-bezier(.34, 1.56, .64, 1) both; }

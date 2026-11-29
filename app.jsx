@@ -74,9 +74,38 @@ function Icon({name}) {
   return <svg className={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{shapes[name]}</svg>;
 }
 
+const turnstileKey = import.meta.env.VITE_TURNSTILE_SITE_KEY;
+let turnstileScript;
+const loadTurnstile = () => turnstileScript ??= new Promise((resolve, reject) => {
+  const script = Object.assign(document.createElement('script'), {src: 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit', async: true, onload: () => resolve(window.turnstile), onerror: reject});
+  document.head.append(script);
+});
+
 function Signup() {
   const [status, setStatus] = useState({message: '', tone: '', id: 0});
   const [pending, setPending] = useState(false);
+  const openedAt = useRef(0);
+  const challenge = useRef(null);
+  const widget = useRef(null);
+  const token = useRef('');
+  useEffect(() => {
+    openedAt.current = Date.now();
+    if (!turnstileKey || !import.meta.env.VITE_SIGNUP_ENDPOINT) return;
+    let cancelled = false;
+    loadTurnstile().then(turnstile => {
+      if (cancelled || !challenge.current) return;
+      widget.current = turnstile.render(challenge.current, {
+        sitekey: turnstileKey, appearance: 'interaction-only', action: 'signup',
+        callback: value => { token.current = value; },
+        'expired-callback': () => { token.current = ''; },
+        'error-callback': () => { token.current = ''; },
+      });
+    }).catch(() => {});
+    return () => {
+      cancelled = true;
+      if (widget.current != null) window.turnstile?.remove(widget.current);
+    };
+  }, []);
   const announce = (message, tone) => setStatus(previous => ({message, tone, id: previous.id + 1}));
   async function submit(event) {
     event.preventDefault();
@@ -85,34 +114,44 @@ function Signup() {
       announce('Signup will be available soon.', 'info');
       return;
     }
+    if (turnstileKey && !token.current) {
+      announce('One moment, checking you’re not a bot…', 'info');
+      return;
+    }
     const form = event.currentTarget;
     const fields = new FormData(form);
     setPending(true);
     setStatus(previous => ({...previous, message: '', tone: ''}));
     try {
       // text/plain keeps this a "simple" request, so Google Apps Script needs no CORS preflight.
-      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({email: fields.get('email'), company: fields.get('company'), page: location.href})});
+      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({
+        email: fields.get('email'), company: fields.get('company'), page: location.href,
+        elapsed: Date.now() - openedAt.current, token: token.current,
+      })});
       const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.ok === false) throw new Error('Signup failed');
+      if (!response.ok || result.ok === false) throw new Error(result.error || 'Signup failed');
       form.reset();
       announce('Thanks! You’re on the list.', 'success');
-    } catch {
-      announce('Couldn’t sign you up. Please try again.', 'error');
+    } catch (error) {
+      announce(error.message === 'invalid-email' ? 'That email address doesn’t look right.' : error.message === 'busy' ? 'Lots of signups right now. Please try again in a minute.' : 'Couldn’t sign you up. Please try again.', 'error');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         form.animate([{translate: '0'}, {translate: '-5px'}, {translate: '5px'}, {translate: '-3px'}, {translate: '0'}], {duration: 380, easing: 'ease-out'});
       }
     } finally {
       setPending(false);
+      // Turnstile tokens are single-use.
+      if (widget.current != null) { token.current = ''; window.turnstile?.reset(widget.current); }
     }
   }
   return <div className="signup" data-tone={status.tone}>
     <form method="post" onSubmit={submit}>
       <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
-      <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Your email address" required aria-describedby="signup-status"/>
+      <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Your email address" maxLength={254} required aria-describedby="signup-status"/>
       <input className="sr-only" type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
       <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
     </form>
     <p className="status" id="signup-status" role="status"><span key={status.id}>{status.message}</span></p>
+    {turnstileKey && <div className="challenge" ref={challenge}/>}
   </div>;
 }
 
