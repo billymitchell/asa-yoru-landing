@@ -86,12 +86,14 @@ function Signup() {
       return;
     }
     const form = event.currentTarget;
-    const email = new FormData(form).get('email');
+    const fields = new FormData(form);
     setPending(true);
     setStatus(previous => ({...previous, message: '', tone: ''}));
     try {
-      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email})});
-      if (!response.ok) throw new Error('Signup failed');
+      // text/plain keeps this a "simple" request, so Google Apps Script needs no CORS preflight.
+      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({email: fields.get('email'), company: fields.get('company'), page: location.href})});
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok === false) throw new Error('Signup failed');
       form.reset();
       announce('Thanks! You’re on the list.', 'success');
     } catch {
@@ -107,6 +109,7 @@ function Signup() {
     <form method="post" onSubmit={submit}>
       <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
       <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Your email address" required aria-describedby="signup-status"/>
+      <input className="sr-only" type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
       <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
     </form>
     <p className="status" id="signup-status" role="status"><span key={status.id}>{status.message}</span></p>
