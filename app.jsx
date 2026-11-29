@@ -86,12 +86,17 @@ function Signup() {
       return;
     }
     const form = event.currentTarget;
-    const email = new FormData(form).get('email');
+    const fields = new FormData(form);
+    const body = JSON.stringify({name: fields.get('name').trim(), email: fields.get('email'), website: fields.get('website'), page: location.href});
+    // Google Apps Script can't answer CORS preflights, so send it a "simple" text/plain request.
+    const contentType = /^https:\/\/script\.google(usercontent)?\.com\//.test(endpoint) ? 'text/plain;charset=utf-8' : 'application/json';
     setPending(true);
     setStatus(previous => ({...previous, message: '', tone: ''}));
     try {
-      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({email})});
+      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': contentType}, body});
       if (!response.ok) throw new Error('Signup failed');
+      const result = await response.json().catch(() => null);
+      if (result && result.ok === false) throw new Error('Signup failed');
       form.reset();
       announce('Thanks! You’re on the list.', 'success');
     } catch {
@@ -105,9 +110,15 @@ function Signup() {
   }
   return <div className="signup" data-tone={status.tone}>
     <form method="post" onSubmit={submit}>
-      <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
-      <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Your email address" required aria-describedby="signup-status"/>
-      <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
+      <div className="field">
+        <label className="sr-only" htmlFor="signup-name">Your name</label>
+        <input id="signup-name" className="name" type="text" name="name" autoComplete="name" placeholder="Name" maxLength={100} required/>
+        <span className="divider" aria-hidden="true"/>
+        <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
+        <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Email address" required aria-describedby="signup-status"/>
+        <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
+      </div>
+      <input className="honeypot" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
     </form>
     <p className="status" id="signup-status" role="status"><span key={status.id}>{status.message}</span></p>
   </div>;

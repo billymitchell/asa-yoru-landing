@@ -139,10 +139,10 @@ button { cursor: pointer; }
   .background-stamp { right: 7vw; }
 }
 .filters { position: absolute; width: 0; height: 0; overflow: hidden; }
-.pill::before, .pill::after, .signup form::before, .signup form::after, .signup button::before, .signup button::after, .time::before, .brush {
+.pill::before, .pill::after, .signup .field::before, .signup .field::after, .signup button::before, .signup button::after, .time::before, .brush {
   filter: url(#rough);
 }
-.pill::before, .signup form::before, .time::before {
+.pill::before, .signup .field::before, .time::before {
   -webkit-mask: url("/distress.svg") 0 0 / 240px 240px repeat;
   mask: url("/distress.svg") 0 0 / 240px 240px repeat;
 }
@@ -201,16 +201,20 @@ main { display: flex; align-items: center; flex-direction: column; justify-conte
 .intro-lead { font-weight: 700; }
 .intro-body { font-size: .78em; font-weight: 400; }
 .intro-note { font-size: .78em; font-weight: 300; font-style: italic; }
-.signup { width: min(100%, 345px); margin-top: clamp(24px, 5vh, 52px); position: relative; }
-.signup form { position: relative; isolation: isolate; display: flex; min-height: 42px; }
-.signup form::before, .signup form::after { position: absolute; z-index: -1; content: ""; pointer-events: none; transition: box-shadow .3s, border-color .3s, opacity .3s; }
-.signup form::before { inset: 0; border: 1.5px solid var(--accent); border-radius: 999px 940px 990px 910px / 990px 910px 960px 999px; }
-.signup form::after { inset: -2px -3px -3px -1px; border: 1px solid var(--accent); border-radius: 940px 999px 910px 980px / 930px 999px 990px 910px; rotate: .5deg; opacity: .35; }
-.signup form:focus-within::before { border-color: var(--ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
-.signup form:focus-within::after { opacity: .6; }
-.signup input { min-width: 0; flex: 1; border: 0; background: transparent; padding: 0 13px; font-size: 12px; font-weight: 400; outline: none; }
-.signup input::placeholder { color: var(--ink); opacity: .82; transition: opacity .25s, translate .25s; }
-.signup input:focus::placeholder { opacity: .45; translate: 4px 0; }
+.signup { width: min(100%, 420px); margin-top: clamp(24px, 5vh, 52px); position: relative; }
+.signup form { display: flex; flex-direction: column; gap: 10px; }
+.signup .field { position: relative; isolation: isolate; display: flex; min-height: 42px; }
+.signup .honeypot { position: absolute; left: -10000px; width: 1px; height: 1px; opacity: 0; }
+.signup .field::before, .signup .field::after { position: absolute; z-index: -1; content: ""; pointer-events: none; transition: box-shadow .3s, border-color .3s, opacity .3s; }
+.signup .field::before { inset: 0; border: 1.5px solid var(--accent); border-radius: 999px 940px 990px 910px / 990px 910px 960px 999px; }
+.signup .field::after { inset: -2px -3px -3px -1px; border: 1px solid var(--accent); border-radius: 940px 999px 910px 980px / 930px 999px 990px 910px; rotate: .5deg; opacity: .35; }
+.signup .field:focus-within::before { border-color: var(--ink); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+.signup .field:focus-within::after { opacity: .6; }
+.signup .field input { min-width: 0; flex: 1; border: 0; background: transparent; padding: 0 13px; font-size: 12px; font-weight: 400; outline: none; }
+.signup .field input::placeholder { color: var(--ink); opacity: .82; transition: opacity .25s, translate .25s; }
+.signup .field input:focus::placeholder { opacity: .45; translate: 4px 0; }
+.signup .field input.name { flex: .7; padding-right: 8px; }
+.signup .divider { flex: none; position: relative; width: 1.5px; margin: 9px 0; background: var(--accent); border-radius: 2px; rotate: -1.5deg; opacity: .55; filter: url(#rough); }
 .signup button { position: relative; isolation: isolate; padding: 0 12px; white-space: nowrap; background: transparent; border: 0; font-size: 12px; font-weight: 700; }
 .signup button::before, .signup button::after { position: absolute; z-index: -1; content: ""; pointer-events: none; }
 .signup button::before { left: 0; top: 1px; bottom: 2px; width: 1.5px; background: var(--accent); border-radius: 2px; rotate: 1.2deg; }
@@ -318,8 +322,10 @@ footer { animation-delay: .48s; }
   .tagline button:active { background-size: 100% 1.5px; color: var(--accent); }
   .announcement { gap: 2px; padding-inline: 12px; }
   .announcement a::after { position: absolute; inset: 50% auto auto 50%; width: 44px; height: 44px; translate: -50% -50%; content: ""; }
-  .signup form { min-height: 48px; }
-  .signup input { font-size: 16px; padding-inline: 10px; }
+  .signup .field { min-height: 48px; }
+  .signup .field input { font-size: 16px; padding-inline: 10px; }
+  .signup .field input.name { padding-right: 6px; }
+  .signup .field input:not(.name) { padding-left: 8px; }
   .signup button { min-height: 48px; padding-inline: 10px; }
   .address a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
   .hours-label { opacity: .7; translate: -50% 0; }

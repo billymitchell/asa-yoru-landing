@@ -18,9 +18,26 @@ The café background blends a cropped photograph, [coffee stains by Michaela St 
 
 Set the following optional values in `.env.local` before running or building:
 
-- `VITE_SIGNUP_ENDPOINT` accepts a JSON POST containing `{"email":"name@example.com"}` and returns a successful HTTP status when accepted. Configure CORS if it is on another origin. Without an endpoint the form displays an availability message and stores no addresses.
+- `VITE_SIGNUP_ENDPOINT` accepts a JSON POST containing `{"name":"…","email":"name@example.com","website":"","page":"https://…"}` (`website` is a hidden honeypot that real visitors leave empty) and returns a successful HTTP status when accepted; a JSON body of `{"ok":false}` is also treated as a failure. Configure CORS if it is on another origin. Without an endpoint the form displays an availability message and stores no addresses. To collect signups in a Google Sheet, see below.
 - `VITE_INSTAGRAM_URL` and `VITE_FACEBOOK_URL` activate the respective social links and are added to the structured data as the business's profiles.
 
 Zen Maru Gothic is self-hosted in `public/fonts/zen-maru-gothic/`. Its Light (300), Regular (400), Medium (500), Bold (700), and Black (900) weights are declared in `style.css` with `font-display: swap`, so the site does not depend on Google Fonts at runtime.
 
 The three-line intro changes with the time of day (Asa, dusk handover, Yoru) and uses Bold for its opening line, Regular for the description, and Light italic for the closing line. Elsewhere, Regular is used for the tagline, email field, and signup status, Medium for timeline labels, Bold for the signup button, address, and time readout, and Black for the coming-soon announcement.
+
+## Collecting signups in a Google Sheet
+
+`google-apps-script/signup.gs` turns a Google Sheet into the signup endpoint. Each signup adds a row (Timestamp, Email, Page, Name) to a `Signups` tab, created on first use. Addresses are lowercased, validated, and de-duplicated, signups without a name are rejected, and bot submissions that fill the honeypot are dropped silently. Name was added after the first three columns so earlier rows stay aligned; it is blank for anyone who signed up before it was added.
+
+1. Create a Google Sheet (in the account that should own the list) and open **Extensions → Apps Script**.
+2. Replace the contents of `Code.gs` with `google-apps-script/signup.gs` and save.
+3. Click **Deploy → New deployment**, choose the **Web app** type, set **Execute as** to *Me* and **Who has access** to *Anyone*, then **Deploy** and authorize the script when asked.
+4. Copy the **Web app URL** (it ends in `/exec`) into `.env.local`, and into the host's environment variables for production builds:
+
+   ```
+   VITE_SIGNUP_ENDPOINT=https://script.google.com/macros/s/…/exec
+   ```
+
+5. Restart `npm run dev` (or rebuild) and submit a test address; it should appear in the sheet within a few seconds.
+
+Because Apps Script can't answer CORS preflight requests, the form sends Apps Script URLs a `text/plain` body containing the JSON; the script parses it the same way. After editing the script, use **Deploy → Manage deployments → Edit → Version: New version** so the same `/exec` URL picks up the change. Creating a new deployment instead produces a new URL.
