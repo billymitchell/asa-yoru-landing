@@ -18,19 +18,31 @@ The café background blends a cropped photograph, [coffee stains by Michaela St 
 
 Set the following optional values in `.env.local` before running or building:
 
-- `VITE_SIGNUP_ENDPOINT` receives a POST whose `text/plain` body is JSON: `{"email":"name@example.com","page":"https://…","company":""}` (`company` is a hidden honeypot; bots that fill it are silently ignored). It returns a successful HTTP status, optionally with `{"ok":false}` to report a rejection. Without an endpoint the form displays an availability message and stores no addresses.
+- `VITE_SIGNUP_ENDPOINT` receives a POST whose `text/plain` body is JSON: `{"email","page","company","elapsed","token"}`. It returns `{"ok":true}`, or `{"ok":false,"error":"invalid-email"|"busy"|…}` to reject. Without an endpoint the form displays an availability message and stores no addresses.
+- `VITE_TURNSTILE_SITE_KEY` (optional, recommended) turns on [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) bot checks. It's free and usually invisible; only suspicious visitors see a challenge.
+- `VITE_INSTAGRAM_URL` and `VITE_FACEBOOK_URL` activate the respective social links and are added to the structured data as the business's profiles.
 
 ### Signups → Google Sheet
 
-Signups go to a Google Sheet through a small Apps Script web app (`google-apps-script/signup.gs`), with no server or API keys to manage. It validates the address, skips duplicates, and appends `Timestamp | Email | Page` to a tab named `Signups`.
+Signups go to a Google Sheet through a small Apps Script web app (`google-apps-script/signup.gs`). It needs no server, and it runs on a free Google account. It validates the address, skips duplicates, and appends `Timestamp | Email | Page` to a tab named `Signups`.
 
 1. Create a Google Sheet with a tab named `Signups` and the header row `Timestamp`, `Email`, `Page`.
 2. In the sheet, open **Extensions → Apps Script**, replace the editor contents with `google-apps-script/signup.gs`, and save.
-3. **Deploy → New deployment → Web app**, with *Execute as: Me* and *Who has access: Anyone*. Authorize when prompted.
-4. Copy the web app URL (ending in `/exec`) into `VITE_SIGNUP_ENDPOINT` (in `.env.local` or the host's build environment) and rebuild.
+3. **Deploy → New deployment → ⚙️ Web app**, with *Execute as: Me* and *Who has access: Anyone*. Authorize when prompted (**Advanced → Go to … (unsafe) → Allow**; it's your own script).
+4. Copy the web app URL (ending in `/exec`) into `VITE_SIGNUP_ENDPOINT` in the host's build environment and rebuild.
 
-To hand the list to someone else (e.g. the client), either transfer ownership of the sheet and redeploy the script from their account, or have them repeat the steps above in their own account and swap in their `/exec` URL. Existing rows can be copied across. After editing the script, use **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
-- `VITE_INSTAGRAM_URL` and `VITE_FACEBOOK_URL` activate the respective social links and are added to the structured data as the business's profiles.
+After editing the script, publish with **Deploy → Manage deployments → ✏️ → Version: New version** so the URL stays the same.
+
+**Spam protection** is layered, and the server-side checks can't be skipped by bots that post directly:
+
+- **Hidden honeypot field** that only bots fill in.
+- **Speed check:** submissions within 2 seconds of page load are dropped.
+- **Rate limit:** at most 20 signups a minute, site-wide.
+- **Turnstile** (when configured): the token is verified with Cloudflare.
+
+Bots caught by the honeypot or the speed check get a fake success so they don't adapt. To turn on Turnstile, add a widget for the site's domain in the Cloudflare dashboard (free). Put its **site key** in `VITE_TURNSTILE_SITE_KEY`, and its **secret key** in the Apps Script under **Project Settings → Script Properties** as `TURNSTILE_SECRET`. The secret never goes in the website's code.
+
+**Handing it to the client** (free Gmail works; no paid plan needed): sign in to the client's Google account, or sit with them. Open the proof-of-concept sheet shared with them and use **File → Make a copy**. The copy brings the script along. Clear out any rows, then do steps 3–4 from their account and add the `TURNSTILE_SECRET` property again if used. Swap in the new `/exec` URL and rebuild. Signups then go to their sheet, and the old one can be deleted.
 
 Zen Maru Gothic is self-hosted in `public/fonts/zen-maru-gothic/`. Its Light (300), Regular (400), Medium (500), Bold (700), and Black (900) weights are declared in `style.css` with `font-display: swap`, so the site does not depend on Google Fonts at runtime.
 
