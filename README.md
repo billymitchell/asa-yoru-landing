@@ -32,7 +32,7 @@ The three-line intro changes with the time of day (Asa, dusk handover, Yoru) and
 1. Create a Google Sheet (in the account that should own the list) and open **Extensions → Apps Script**.
 2. Replace the contents of `Code.gs` with `google-apps-script/signup.gs` and save.
 3. Click **Deploy → New deployment**, choose the **Web app** type, set **Execute as** to *Me* and **Who has access** to *Anyone*, then **Deploy** and authorize the script when asked.
-4. Copy the **Web app URL** (it ends in `/exec`) into `.env.local`, and into the host's environment variables for production builds:
+4. Copy the **Web app URL** (it ends in `/exec`) into `.env.local` for local development and into the committed `.env.production`, which production builds (including Vercel's) read. The URL ships in the page's JavaScript anyway, so it isn't a secret. A `VITE_SIGNUP_ENDPOINT` set in the host's environment variables overrides the file:
 
    ```
    VITE_SIGNUP_ENDPOINT=https://script.google.com/macros/s/…/exec
