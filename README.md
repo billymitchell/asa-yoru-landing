@@ -18,32 +18,53 @@ The café background blends a cropped photograph, [coffee stains by Michaela St 
 
 Set the following optional values in `.env.local` before running or building:
 
-- `VITE_SIGNUP_ENDPOINT` receives a POST whose `text/plain` body is JSON: `{"email","page","company","elapsed","token"}`. It returns `{"ok":true}`, or `{"ok":false,"error":"invalid-email"|"busy"|…}` to reject. Without an endpoint the form displays an availability message and stores no addresses.
-- `VITE_TURNSTILE_SITE_KEY` (optional, recommended) turns on [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) bot checks. It's free and usually invisible; only suspicious visitors see a challenge.
+- `VITE_SIGNUP_ENDPOINT` accepts a JSON POST containing `{"name":"…","email":"name@example.com","website":"","page":"https://…"}` (`website` is a hidden honeypot that real visitors leave empty) and returns a successful HTTP status when accepted; a JSON body of `{"ok":false}` is also treated as a failure. Configure CORS if it is on another origin. Without an endpoint the form displays an availability message and stores no addresses. To collect signups in a Google Sheet, see below.
+- `VITE_TURNSTILE_SITE_KEY` (optional, recommended) turns on [Cloudflare Turnstile](https://developers.cloudflare.com/turnstile/) bot checks for the signup form. It's free and usually invisible; only suspicious visitors see a challenge. See "Spam protection" below.
 - `VITE_INSTAGRAM_URL` and `VITE_FACEBOOK_URL` activate the respective social links and are added to the structured data as the business's profiles.
-
-### Signups → Google Sheet
-
-Signups go to a Google Sheet through a small Apps Script web app (`google-apps-script/signup.gs`). It needs no server, and it runs on a free Google account. It validates the address, skips duplicates, and appends `Timestamp | Email | Page` to a tab named `Signups`.
-
-1. Create a Google Sheet with a tab named `Signups` and the header row `Timestamp`, `Email`, `Page`.
-2. In the sheet, open **Extensions → Apps Script**, replace the editor contents with `google-apps-script/signup.gs`, and save.
-3. **Deploy → New deployment → ⚙️ Web app**, with *Execute as: Me* and *Who has access: Anyone*. Authorize when prompted (**Advanced → Go to … (unsafe) → Allow**; it's your own script).
-4. Copy the web app URL (ending in `/exec`) into `VITE_SIGNUP_ENDPOINT` in the host's build environment and rebuild.
-
-After editing the script, publish with **Deploy → Manage deployments → ✏️ → Version: New version** so the URL stays the same.
-
-**Spam protection** is layered, and the server-side checks can't be skipped by bots that post directly:
-
-- **Hidden honeypot field** that only bots fill in.
-- **Speed check:** submissions within 2 seconds of page load are dropped.
-- **Rate limit:** at most 20 signups a minute, site-wide.
-- **Turnstile** (when configured): the token is verified with Cloudflare.
-
-Bots caught by the honeypot or the speed check get a fake success so they don't adapt. To turn on Turnstile, add a widget for the site's domain in the Cloudflare dashboard (free). Put its **site key** in `VITE_TURNSTILE_SITE_KEY`, and its **secret key** in the Apps Script under **Project Settings → Script Properties** as `TURNSTILE_SECRET`. The secret never goes in the website's code.
-
-**Handing it to the client** (free Gmail works; no paid plan needed): sign in to the client's Google account, or sit with them. Open the proof-of-concept sheet shared with them and use **File → Make a copy**. The copy brings the script along. Clear out any rows, then do steps 3–4 from their account and add the `TURNSTILE_SECRET` property again if used. Swap in the new `/exec` URL and rebuild. Signups then go to their sheet, and the old one can be deleted.
 
 Zen Maru Gothic is self-hosted in `public/fonts/zen-maru-gothic/`. Its Light (300), Regular (400), Medium (500), Bold (700), and Black (900) weights are declared in `style.css` with `font-display: swap`, so the site does not depend on Google Fonts at runtime.
 
 The three-line intro changes with the time of day (Asa, dusk handover, Yoru) and uses Bold for its opening line, Regular for the description, and Light italic for the closing line. Elsewhere, Regular is used for the tagline, email field, and signup status, Medium for timeline labels, Bold for the signup button, address, and time readout, and Black for the coming-soon announcement.
+
+## Collecting signups in a Google Sheet
+
+`google-apps-script/signup.gs` turns a Google Sheet into the signup endpoint. Each signup adds a row (Timestamp, Email, Page, Name) to a `Signups` tab, created on first use. Addresses are lowercased, validated, and de-duplicated, signups without a name are rejected, and bot submissions that fill the honeypot are dropped silently. Name was added after the first three columns so earlier rows stay aligned; it is blank for anyone who signed up before it was added.
+
+1. Create a Google Sheet (in the account that should own the list) and open **Extensions → Apps Script**.
+2. Replace the contents of `Code.gs` with `google-apps-script/signup.gs` and save.
+3. Click **Deploy → New deployment**, choose the **Web app** type, set **Execute as** to *Me* and **Who has access** to *Anyone*, then **Deploy** and authorize the script when asked.
+4. Copy the **Web app URL** (it ends in `/exec`) into `.env.local` for local development and into the committed `.env.production`, which production builds (including Vercel's) read. The URL ships in the page's JavaScript anyway, so it isn't a secret. A `VITE_SIGNUP_ENDPOINT` set in the host's environment variables overrides the file:
+
+   ```
+   VITE_SIGNUP_ENDPOINT=https://script.google.com/macros/s/…/exec
+   ```
+
+5. Restart `npm run dev` (or rebuild) and submit a test address; it should appear in the sheet within a few seconds.
+
+Because Apps Script can't answer CORS preflight requests, the form sends Apps Script URLs a `text/plain` body containing the JSON; the script parses it the same way. After editing the script, use **Deploy → Manage deployments → Edit → Version: New version** so the same `/exec` URL picks up the change. Creating a new deployment instead produces a new URL.
+
+### Spam protection
+
+The checks run in the Apps Script, so bots that skip the form and post straight to the `/exec` URL still hit them:
+
+- **Hidden honeypot field** (`website`) that only bots fill in.
+- **Speed check:** submissions sent within 2 seconds of the page loading are dropped. The form sends `elapsed`, the time since the page opened.
+- **Rate limit:** at most 20 signups a minute, site-wide.
+- **Cloudflare Turnstile** (when configured): the token is verified with Cloudflare.
+
+Bots caught by the honeypot or the speed check get a fake success so they don't adapt. To turn on Turnstile:
+
+1. Add a widget for the site's domain in the Cloudflare dashboard. It's free.
+2. Put its **site key** in `VITE_TURNSTILE_SITE_KEY`, in `.env.production` or Vercel.
+3. Put its **secret key** in the Apps Script under **Project Settings → Script Properties** as `TURNSTILE_SECRET`. The secret never goes in the website's code.
+
+Archive unused deployments (**Deploy → Manage deployments → Archive**). An old deployment keeps running the old script, protections and all missing.
+
+### Handing the sheet to the client
+
+A free Google account works; no paid plan is needed. Avoid a company Workspace account if its admin blocks "Anyone" web-app access.
+
+1. Share the sheet with the client.
+2. Signed in as them, or sitting with them, use **File → Make a copy**. The script comes along with the copy.
+3. Delete the test rows, then do the deployment step above from their account, and add `TURNSTILE_SECRET` again if it's used.
+4. Swap the new `/exec` URL into `.env.production` and redeploy.

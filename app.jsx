@@ -120,20 +120,21 @@ function Signup() {
     }
     const form = event.currentTarget;
     const fields = new FormData(form);
+    const body = JSON.stringify({name: fields.get('name').trim(), email: fields.get('email'), website: fields.get('website'), page: location.href, elapsed: Date.now() - openedAt.current, token: token.current});
+    // Google Apps Script can't answer CORS preflights, so send it a "simple" text/plain request.
+    const contentType = /^https:\/\/script\.google(usercontent)?\.com\//.test(endpoint) ? 'text/plain;charset=utf-8' : 'application/json';
     setPending(true);
     setStatus(previous => ({...previous, message: '', tone: ''}));
     try {
-      // text/plain keeps this a "simple" request, so Google Apps Script needs no CORS preflight.
-      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({
-        email: fields.get('email'), company: fields.get('company'), page: location.href,
-        elapsed: Date.now() - openedAt.current, token: token.current,
-      })});
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.ok === false) throw new Error(result.error || 'Signup failed');
+      const response = await fetch(endpoint, {method: 'POST', headers: {'Content-Type': contentType}, body});
+      if (!response.ok) throw new Error('Signup failed');
+      const result = await response.json().catch(() => null);
+      if (result && result.ok === false) throw new Error(result.error || 'Signup failed');
       form.reset();
       announce('Thanks! You’re on the list.', 'success');
     } catch (error) {
-      announce(error.message === 'invalid-email' ? 'That email address doesn’t look right.' : error.message === 'busy' ? 'Lots of signups right now. Please try again in a minute.' : 'Couldn’t sign you up. Please try again.', 'error');
+      const messages = {invalid_email: 'That email address doesn’t look right.', missing_name: 'Please add your name.', busy: 'Lots of signups right now. Please try again in a minute.'};
+      announce(messages[error.message] ?? 'Couldn’t sign you up. Please try again.', 'error');
       if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
         form.animate([{translate: '0'}, {translate: '-5px'}, {translate: '5px'}, {translate: '-3px'}, {translate: '0'}], {duration: 380, easing: 'ease-out'});
       }
@@ -145,10 +146,15 @@ function Signup() {
   }
   return <div className="signup" data-tone={status.tone}>
     <form method="post" onSubmit={submit}>
-      <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
-      <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Your email address" maxLength={254} required aria-describedby="signup-status"/>
-      <input className="sr-only" type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
-      <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
+      <div className="field">
+        <label className="sr-only" htmlFor="signup-name">Your name</label>
+        <input id="signup-name" className="name" type="text" name="name" autoComplete="name" placeholder="Name" maxLength={100} required/>
+        <span className="divider" aria-hidden="true"/>
+        <label className="sr-only" htmlFor="signup-email">Email address for opening news</label>
+        <input id="signup-email" type="email" name="email" autoComplete="email" inputMode="email" placeholder="Email address" maxLength={254} required aria-describedby="signup-status"/>
+        <button type="submit" disabled={pending}>{pending ? 'Sending…' : 'Keep me posted'}</button>
+      </div>
+      <input className="honeypot" type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden="true"/>
     </form>
     <p className="status" id="signup-status" role="status"><span key={status.id}>{status.message}</span></p>
     {turnstileKey && <div className="challenge" ref={challenge}/>}
