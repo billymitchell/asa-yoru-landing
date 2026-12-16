@@ -2,13 +2,13 @@
 
 Run `npm install` and `npm run dev` to open the React preview. Run `npm run build` to generate the static site in `dist/`.
 
-`npm run build` also runs `prerender.mjs`, which snapshots the page (at 10 AM, café theme) into `dist/index.html` so search engines, link previews and visitors without JavaScript get the full content, and adds JSON-LD structured data (business and its address, 838 E Fort Ave, Baltimore, MD 21230). Opening hours are left out of the structured data until they're confirmed; set `VITE_PUBLISH_HOURS=true` in `.env.local` to publish the daily hours from the `hours` object in `app.jsx`. The live app replaces the snapshot as soon as it loads. Search and sharing details live in `index.html` (title, description, canonical, Open Graph/Twitter tags) and `public/` (`robots.txt`, `sitemap.xml`, `llms.txt`, favicons, `og-image.jpg`), all pointing at `https://asa-yoru.com/`; update them if the domain changes.
+`npm run build` also runs `prerender.mjs`, which snapshots the page (at 10 AM, café theme) into `dist/index.html` so search engines, link previews and visitors without JavaScript get the full content, and adds JSON-LD structured data (business and its address, 838 E Fort Ave, Baltimore, MD 21230). Opening hours are left out of the structured data until they're confirmed; set `VITE_PUBLISH_HOURS=true` in `.env.local` to publish the Friday–Sunday hours from the `hours` object in `app.jsx`. The live app replaces the snapshot as soon as it loads. Search and sharing details live in `index.html` (title, description, canonical, Open Graph/Twitter tags) and `public/` (`robots.txt`, `sitemap.xml`, `llms.txt`, favicons, `og-image.jpg`), all pointing at `https://asa-yoru.com/`; update them if the domain changes.
 
-For a temporary, non-indexable preview deployment, set `VITE_PREVIEW_DEPLOY=true` and `VITE_SITE_URL` to the preview's HTTPS root URL at build time. The prerender step updates canonical/share/structured-data URLs and adds `noindex, nofollow`; leave these variables unset for the public site build.
+For a temporary, non-indexable preview deployment, set `VITE_PREVIEW_DEPLOY=true` and `VITE_SITE_URL` to the preview's HTTPS root URL at build time. The prerender step updates canonical/share/structured-data URLs and adds `noindex, nofollow` and a restrictive robots.txt; leave these variables unset for the public site build. Set the preview flag for Vercel preview uploads so the signup form does not post to the live list.
 
-The page follows the visitor's local clock. Day is 6 AM to 5 PM, dusk is 5 PM to 7 PM, and night runs from 7 PM to 6 AM. The time rail previews any time, and “Return to current time” resumes the live clock.
+The page follows the visitor's local clock. Day is 6 AM to 4 PM and night runs from 4 PM to 6 AM. The time rail previews any time, and “Return to current time” resumes the live clock.
 
-The timeline uses matching circular badges for the sun and the moon. The moon reflects the estimated current lunar phase. It shows a crescent when the phase cannot be calculated.
+The timeline uses matching circular badges for the sun and a crescent moon. The moon’s tooltip and accessible label report the estimated current lunar phase.
 
 Hover effects apply only to fine pointers with hover support. Touchscreens use 44px-or-larger touch targets, a 48px signup form with 16px input text to avoid iOS focus zoom, visible opening-hour labels, shorter time-slider transitions, and press feedback. The rail allows vertical page scrolling alongside horizontal adjustment.
 

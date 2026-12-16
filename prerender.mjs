@@ -7,7 +7,7 @@ import {createServer, loadEnv} from 'vite';
 
 const env = loadEnv('production', process.cwd(), 'VITE_');
 const site = new URL(env.VITE_SITE_URL || 'https://asa-yoru.com/').toString();
-const preview = env.VITE_PREVIEW_DEPLOY === 'true';
+const preview = env.VITE_PREVIEW_DEPLOY === 'true' || process.env.VERCEL_ENV === 'preview';
 const vite = await createServer({logLevel: 'error', appType: 'custom', server: {middlewareMode: true}});
 try {
   const {App, hours} = await vite.ssrLoadModule('/app.jsx');
@@ -15,16 +15,16 @@ try {
   const markup = renderToString(React.createElement(App, {initialMinute: 600}));
 
   const time = minute => `${String(Math.floor(minute / 60)).padStart(2, '0')}:${String(minute % 60).padStart(2, '0')}`;
-  const daily = (opens, closes) => ({
+  const weekend = (opens, closes) => ({
     '@type': 'OpeningHoursSpecification',
-    dayOfWeek: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(day => `https://schema.org/${day}`),
+    dayOfWeek: ['Friday', 'Saturday', 'Sunday'].map(day => `https://schema.org/${day}`),
     opens: time(opens),
     closes: time(closes),
   });
   const address = {'@type': 'PostalAddress', streetAddress: '838 E Fort Ave', addressLocality: 'Baltimore', postalCode: '21230', addressRegion: 'MD', addressCountry: 'US'};
   // Search engines show these as current hours, so they stay out until opening hours are confirmed.
-  const publishHours = env.VITE_PUBLISH_HOURS === 'true';
-  const openingHours = (opens, closes) => publishHours ? {openingHoursSpecification: [daily(opens, closes)]} : {};
+  const publishHours = !preview && env.VITE_PUBLISH_HOURS === 'true';
+  const openingHours = (opens, closes) => publishHours ? {openingHoursSpecification: [weekend(opens, closes)]} : {};
   const sameAs = [env.VITE_INSTAGRAM_URL, env.VITE_FACEBOOK_URL].filter(Boolean);
   const data = {
     '@context': 'https://schema.org',
@@ -61,6 +61,9 @@ try {
     .replace('<!--structured-data-->', jsonLd);
   if (preview) output = output.replace('content="index, follow, max-image-preview:large"', 'content="noindex, nofollow"');
   await writeFile(file, output);
+  if (preview) {
+    await writeFile('dist/robots.txt', 'User-agent: *\nDisallow: /\n');
+  }
   console.log('prerender: wrote snapshot and structured data to dist/index.html');
 } finally {
   await vite.close();

@@ -1,65 +1,37 @@
-import React, {useEffect, useId, useRef, useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import './style.css';
 import primaryLogo from './logo-primary-final.svg?raw';
 
+const previewBuild = import.meta.env.VITE_PREVIEW_DEPLOY === 'true' || import.meta.env.VITE_VERCEL_ENV === 'preview';
+const kanomMenuUrl = 'https://kanomcafe.net/menu';
+
 const copy = {
-  day: ['Morning arrives, and so does ASA.', 'Slow pours, warm pastries, and a seat that’s yours for a while.', 'Begin gently.'],
-  dusk: ['As the coffee cools, the sake warms.', 'Small plates arrive, and good company settles in.', 'Stay for the turn.'],
-  night: ['YORU belongs to the evening.', 'Shared plates, quiet sake, and a table worth keeping.', 'Let the night unfold.'],
+  day: ['Morning at ASA.', <>Specialty coffee, pastries, and desserts by <a href={kanomMenuUrl}>Kanom</a>.</>, 'Come in and take your time.'],
+  night: ['Evening at YORU.', 'Share a few plates, order a bowl of ramen, or stay for a drink.', 'Settle in for the night.'],
 };
 const clock = new Intl.DateTimeFormat('en-US', {hour: 'numeric', minute: '2-digit', hour12: true});
 export const hours = {
-  asa: {name: 'Asa', venue: 'Asa Café', start: 540, end: 1020, label: '9–5', spoken: '9 AM to 5 PM'},
-  yoru: {name: 'Yoru', venue: 'Yoru Izakaya', start: 1020, end: 1320, label: '5–10', spoken: '5 PM to 10 PM'},
+  asa: {name: 'Asa', venue: 'Asa Café & Bakery', start: 480, end: 960, label: '8 AM–4 PM', spoken: '8 AM to 4 PM'},
+  yoru: {name: 'Yoru', venue: 'Yoru Izakaya & Ramen', start: 960, end: 1320, label: '4 PM–10 PM', spoken: '4 PM to 10 PM'},
 };
 const openVenue = minute => Object.values(hours).find(venue => minute >= venue.start && minute < venue.end);
 const synodicMonth = 29.530588853;
 const knownNewMoon = Date.UTC(2000, 0, 6, 18, 14);
 const phaseNames = ['New moon', 'Waxing crescent', 'First quarter', 'Waxing gibbous', 'Full moon', 'Waning gibbous', 'Last quarter', 'Waning crescent'];
-const fallbackCrescent = 'M20.985 12.486a9 9 0 1 1-9.473-9.472 7 7 0 0 0 9.473 9.472Z';
-
 function Moon({date}) {
-  const surfaceClip = useId();
-  let path = fallbackCrescent;
   let label = 'Crescent moon';
-  let opacity = 1;
-  let transform;
 
   const days = (date?.getTime() - knownNewMoon) / 864e5;
   if (Number.isFinite(days)) {
     const phase = ((days % synodicMonth + synodicMonth) % synodicMonth) / synodicMonth;
-    const cosine = Math.cos(2 * Math.PI * phase);
-    const illumination = Math.round(50 * (1 - cosine));
+    const illumination = Math.round(50 * (1 - Math.cos(2 * Math.PI * phase)));
     const name = phaseNames[Math.round(phase * 8) % 8];
     label = `Tonight’s moon: ${name.toLowerCase()}, ${illumination}% lit`;
-
-    if (illumination === 0 || illumination === 100) {
-      path = 'M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18Z';
-      opacity = illumination === 0 ? .25 : 1;
-    } else {
-      // The inner arc recedes for a crescent and expands for a gibbous moon.
-      path = `M12 3A9 9 0 0 1 12 21A${9 * Math.abs(cosine)} 9 0 0 ${cosine < 0 ? 1 : 0} 12 3Z`;
-      transform = phase < .5 ? undefined : 'matrix(-1 0 0 1 24 0)';
-    }
   }
 
   return <svg className="icon icon-moon" viewBox="0 0 24 24" role="img" aria-label={label}>
     <title>{label}</title>
-    <defs>
-      <clipPath id={surfaceClip}>
-        <path d={path} transform={transform}/>
-      </clipPath>
-    </defs>
-    <g opacity={opacity}>
-      <path d={path} fill="currentColor" transform={transform}/>
-      <g clipPath={`url(#${surfaceClip})`} fill="var(--paper)" opacity=".28">
-        <circle cx="7.2" cy="12" r="1.25"/>
-        <circle cx="9.3" cy="16.7" r=".85"/>
-        <circle cx="14" cy="16.6" r="1.5"/>
-        <circle cx="16.9" cy="9" r="1.1"/>
-        <circle cx="18.4" cy="13.1" r=".6"/>
-      </g>
-    </g>
+    <path d="M20.985 12.486a9 9 0 1 1-9.473-9.472 7 7 0 0 0 9.473 9.472Z" fill="currentColor"/>
   </svg>;
 }
 
@@ -69,7 +41,7 @@ function Icon({name}) {
   const shapes = {
     sun: <><circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/><path d="M12 1.5v2.6m0 15.8v2.6M1.5 12h2.6m15.8 0h2.6M4.6 4.6l1.8 1.8m11.2 11.2 1.8 1.8M4.6 19.4l1.8-1.8M17.6 6.4l1.8-1.8" fill="none" strokeWidth="1.9"/></>,
     instagram: <><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17 7h.01"/></>,
-    facebook: <path d="M15 22V13h3l.5-4H15V7c0-1 .5-2 2-2h2V2h-3c-4 0-5 2-5 5v2H8v4h3v9"/>,
+    facebook: <path d="M15 22V13h3l.5-4H15V7c0-1 .5-2 2-2h2V2h-3c-4 0-5 2-5 5v2H8v4h3v9" transform="translate(-1.5)"/>,
   };
   return <svg className={`icon icon-${name}`} viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{shapes[name]}</svg>;
 }
@@ -109,6 +81,10 @@ function Signup() {
   const announce = (message, tone) => setStatus(previous => ({message, tone, id: previous.id + 1}));
   async function submit(event) {
     event.preventDefault();
+    if (previewBuild) {
+      announce('This is a preview. No signup was saved.', 'info');
+      return;
+    }
     const endpoint = import.meta.env.VITE_SIGNUP_ENDPOINT;
     if (!endpoint) {
       announce('Signup will be available soon.', 'info');
@@ -191,7 +167,7 @@ export function App({initialMinute}) {
     glide.current = requestAnimationFrame(step);
   }
   const venue = openVenue(minute);
-  const mode = minute >= 360 && minute < 1020 ? 'day' : minute >= 1020 && minute < 1140 ? 'dusk' : 'night';
+  const mode = minute >= 360 && minute < hours.yoru.start ? 'day' : 'night';
   const time = clock.format(new Date(2000, 0, 1, 0, minute));
   return <div className="page" data-mode={mode}>
     <svg className="filters" aria-hidden="true" focusable="false">
@@ -207,14 +183,17 @@ export function App({initialMinute}) {
     <div className="backdrop backdrop-asa" aria-hidden="true"/>
     <div className="backdrop backdrop-yoru" aria-hidden="true"/>
     <div className="background-stamp" aria-hidden="true"/>
+    <div className="scene">
     <header>
       <div className="tagline">
         <button type="button" aria-label="Café by day: preview café hours" onClick={() => slideTo(hours.asa.start)}>Café by day</button> <span aria-hidden="true">·</span> <button type="button" aria-label="Izakaya by night: preview izakaya hours" onClick={() => slideTo(hours.yoru.start)}>Izakaya by night</button>
       </div>
-      <div className="pill announcement"><span>Coming soon</span>
-        {Object.entries({instagram: import.meta.env.VITE_INSTAGRAM_URL, facebook: import.meta.env.VITE_FACEBOOK_URL}).map(([name, url]) =>
-          url ? <a href={url} key={name} rel="me noopener" aria-label={`Asa Yoru on ${name === 'instagram' ? 'Instagram' : 'Facebook'}`}><Icon name={name}/></a> : <span className="social-placeholder" key={name} aria-hidden="true"><Icon name={name}/></span>
-        )}
+      <div className="announcement"><span>Coming soon</span>
+        <div className="social-icons">
+          {Object.entries({instagram: import.meta.env.VITE_INSTAGRAM_URL, facebook: import.meta.env.VITE_FACEBOOK_URL}).map(([name, url]) =>
+            url ? <a href={url} key={name} rel="me noopener" aria-label={`Asa Yoru on ${name === 'instagram' ? 'Instagram' : 'Facebook'}`}><Icon name={name}/></a> : <span key={name} aria-hidden="true"><Icon name={name}/></span>
+          )}
+        </div>
       </div>
     </header>
     <main>
@@ -227,13 +206,17 @@ export function App({initialMinute}) {
           <span className="intro-note">{copy[mode][2]}</span>
         </p>
       </div>
-      <p className="sr-only">Opening daily at 838 E Fort Ave, Baltimore, Maryland. {Object.values(hours).map(({venue, spoken}) => `${venue} is open ${spoken}.`).join(' ')}</p>
+      <a className="opening-link" href="#opening">See what’s opening in 2027</a>
       <Signup/>
       <address className="address">
         <a href="https://www.google.com/maps/search/?api=1&query=838+E+Fort+Ave%2C+Baltimore%2C+MD+21230" target="_blank" rel="noopener" aria-label="838 E Fort Ave, Baltimore, MD 21230 (opens Google Maps in a new tab)">838 E Fort Ave, Baltimore, MD 21230</a>
       </address>
     </main>
-    <footer data-preview={preview !== null || undefined}>
+    <p className="day-night-note">
+      <span>ASA</span>{' '}<span>=</span>{' '}<span>DAY</span>{' '}
+      <span className="stamp-outline">YORU</span>{' '}<span>=</span>{' '}<span className="stamp-outline">NIGHT</span>
+    </p>
+    <footer aria-label="Time of day preview" data-preview={preview !== null || undefined}>
       <div className="timeline">
         <span className="celestial-badge">
           <Icon name="sun"/>
@@ -247,7 +230,7 @@ export function App({initialMinute}) {
             </span>
           )}
           <output className="time" aria-hidden="true">{time}</output>
-          <input type="range" min="0" max="1439" value={minute} aria-label="Preview the page at a time of day" aria-valuetext={venue ? `${time}, ${venue.name} open` : time} onPointerDown={stopGlide} onChange={event => { stopGlide(); setPreview(Number(event.target.value)); }}/>
+          <input type="range" min="0" max="1439" value={minute} aria-label="Preview the page at a time of day" aria-valuetext={venue ? `${time}, ${venue.name} service preview` : time} onPointerDown={stopGlide} onChange={event => { stopGlide(); setPreview(Number(event.target.value)); }}/>
         </div>
         <span className="celestial-badge">
           <Moon date={new Date()}/>
@@ -256,5 +239,27 @@ export function App({initialMinute}) {
       </div>
       {preview !== null && <button type="button" className="reset" onClick={() => { stopGlide(); setPreview(null); }}>Return to current time</button>}
     </footer>
+    </div>
+    <section className="chapters" id="opening" aria-labelledby="opening-title">
+      <p className="chapter-kicker">The opening</p>
+      <h2 id="opening-title">One place. Two rhythms.</h2>
+      <div className="chapter-grid">
+        <p className="chapter-intro">We’re opening in stages. First comes a weekend café and izakaya at 838 E Fort Ave. Upstairs dining will follow later in 2027.</p>
+        <article className="chapter">
+          <p className="chapter-kicker">Chapter 01 · Early 2027</p>
+          <h3>Friday through Sunday</h3>
+          <dl className="opening-hours">
+            <div><dt>ASA · Café &amp; Bakery</dt><dd><strong>{hours.asa.spoken}</strong><br/>Specialty coffee, handcrafted pastries, and desserts by <a href={kanomMenuUrl}>Kanom</a>. Brunch will come later.</dd></div>
+            <div><dt>YORU · Izakaya &amp; Ramen</dt><dd><strong>{hours.yoru.spoken}</strong><br/>Japanese small plates, ramen, sake, and cocktails.</dd></div>
+          </dl>
+        </article>
+        <article className="chapter">
+          <p className="chapter-kicker">Chapter 02 · Later in 2027</p>
+          <h3>Upstairs at Asa Yoru</h3>
+          <p>An intimate dining room for sushi and seasonal, chef-led omakase. We’ll also offer curated sake tastings and pairings, and Japanese whisky tastings.</p>
+          <p className="chapter-more">More details to come.</p>
+        </article>
+      </div>
+    </section>
   </div>;
 }
