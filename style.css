@@ -185,6 +185,7 @@ main { display: flex; align-items: center; flex-direction: column; justify-conte
   width: clamp(150px, min(48vw, 30svh), 285px);
   aspect-ratio: 548.16 / 493.42;
 }
+[data-mode="night"] .primary-logo { color: var(--muted-copper); }
 .primary-logo svg {
   display: block;
   /* The live logo artwork occupies 85.76% of its SVG frame. */
